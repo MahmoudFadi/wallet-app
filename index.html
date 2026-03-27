@@ -1,0 +1,943 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>تطبيق إدارة المحافظ البنكية</title>
+    <meta name="description" content="تطبيق لإدارة المحافظ البنكية وتتبع العمليات المالية">
+    <meta name="theme-color" content="#1a237e">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="محافظي">
+    <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect fill='%231a237e' width='100' height='100' rx='20'/><text x='50' y='65' font-size='50' text-anchor='middle' fill='white'>💰</text></svg>">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background: #f5f5f5; min-height: 100vh; }
+        .app-container { max-width: 430px; margin: 0 auto; background: #f5f5f5; min-height: 100vh; position: relative; overflow-x: hidden; }
+        .header { background: #1a237e; color: white; padding: 16px; text-align: center; position: sticky; top: 0; z-index: 100; box-shadow: 0 2px 8px rgba(0,0,0,0.2); }
+        .header h1 { font-size: 18px; font-weight: 600; }
+        .header .back-btn { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); background: none; border: none; color: white; font-size: 20px; cursor: pointer; }
+        .screen { display: none; padding: 16px; padding-bottom: 100px; }
+        .screen.active { display: block; }
+        .wallet-card { background: white; border-radius: 16px; padding: 20px; margin-bottom: 16px; box-shadow: 0 2px 12px rgba(0,0,0,0.08); }
+        .wallet-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 16px; border-bottom: 1px solid #eee; padding-bottom: 12px; }
+        .wallet-info h3 { color: #1a237e; font-size: 18px; margin-bottom: 4px; }
+        .wallet-info p { color: #666; font-size: 14px; }
+        .balance { text-align: left; }
+        .balance-label { font-size: 12px; color: #666; }
+        .balance-amount { font-size: 22px; font-weight: bold; color: #1a237e; }
+        .limit-section { margin-bottom: 16px; }
+        .limit-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+        .limit-label { font-size: 13px; color: #666; }
+        .limit-value { font-size: 13px; font-weight: bold; color: #1a237e; }
+        .progress-bar { height: 8px; background: #e0e0e0; border-radius: 4px; overflow: hidden; }
+        .progress-fill { height: 100%; border-radius: 4px; transition: width 0.3s ease; }
+        .progress-fill.success { background: #4caf50; }
+        .progress-fill.warning { background: #ff9800; }
+        .progress-fill.danger { background: #d32f2f; }
+        .quick-actions { display: flex; gap: 8px; margin-top: 16px; padding-top: 16px; border-top: 1px solid #eee; }
+        .btn { flex: 1; padding: 12px; border: none; border-radius: 8px; font-size: 14px; font-weight: 500; cursor: pointer; transition: all 0.2s; }
+        .btn-primary { background: #4caf50; color: white; }
+        .btn-warning { background: #ff9800; color: white; }
+        .btn-outline { background: transparent; color: #1a237e; border: 1px solid #1a237e; }
+        .btn-danger { background: transparent; color: #d32f2f; border: 1px solid #d32f2f; }
+        .btn:active { transform: scale(0.98); }
+        .fab { position: fixed; bottom: 20px; left: 20px; width: 56px; height: 56px; border-radius: 50%; background: #1a237e; color: white; border: none; font-size: 24px; cursor: pointer; box-shadow: 0 4px 12px rgba(26, 35, 126, 0.4); display: flex; align-items: center; justify-content: center; z-index: 99; }
+        .form-group { margin-bottom: 20px; }
+        .form-label { display: block; margin-bottom: 8px; font-size: 14px; color: #333; font-weight: 500; }
+        .form-input { width: 100%; padding: 14px 16px; border: 1px solid #ddd; border-radius: 12px; font-size: 16px; text-align: right; background: white; }
+        .form-input:focus { outline: none; border-color: #1a237e; }
+        textarea.form-input { min-height: 100px; resize: vertical; }
+        input[type="date"] { text-align: right; direction: rtl; }
+        .info-box { background: #e3f2fd; padding: 16px; border-radius: 12px; margin-bottom: 20px; font-size: 14px; line-height: 1.6; color: #333; }
+        .transaction-card { background: white; border-radius: 12px; padding: 16px; margin-bottom: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); position: relative; }
+        .transaction-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+        .transaction-type { padding: 4px 12px; border-radius: 16px; font-size: 12px; font-weight: bold; }
+        .transaction-type.entry { background: #e8f5e9; color: #4caf50; }
+        .transaction-type.exit { background: #fff3e0; color: #ff9800; }
+        .transaction-amount { font-size: 20px; font-weight: bold; }
+        .transaction-amount.positive { color: #4caf50; }
+        .transaction-amount.negative { color: #ff9800; }
+        .transaction-date { font-size: 12px; color: #999; }
+        .transaction-actions { display: flex; gap: 8px; margin-top: 8px; }
+        .transaction-actions button { padding: 6px 12px; font-size: 12px; border-radius: 6px; border: 1px solid #ddd; background: white; cursor: pointer; }
+        .transaction-actions .edit-btn { color: #1a237e; border-color: #1a237e; }
+        .transaction-actions .delete-btn { color: #d32f2f; border-color: #d32f2f; }
+        .detail-row { display: flex; justify-content: space-between; margin-bottom: 4px; font-size: 13px; }
+        .detail-label { color: #666; }
+        .detail-value { color: #333; font-weight: 500; }
+        .radio-group { display: flex; gap: 16px; margin-bottom: 20px; }
+        .radio-item { flex: 1; display: flex; align-items: center; gap: 8px; padding: 12px 16px; border: 2px solid #ddd; border-radius: 12px; cursor: pointer; transition: all 0.2s; }
+        .radio-item.active { border-color: #1a237e; background: #e8eaf6; }
+        .radio-item input { margin: 0; }
+        .balance-surface { background: #1a237e; padding: 32px; border-radius: 16px; text-align: center; margin-bottom: 20px; color: white; }
+        .balance-surface h2 { font-size: 14px; opacity: 0.8; margin-bottom: 8px; }
+        .balance-surface .amount { font-size: 36px; font-weight: bold; }
+        .balance-surface .wallet-name { margin-top: 16px; font-size: 18px; }
+        .filter-buttons { display: flex; gap: 8px; margin-bottom: 16px; }
+        .filter-btn { flex: 1; padding: 10px; border: 1px solid #ddd; border-radius: 8px; background: white; cursor: pointer; font-size: 13px; }
+        .filter-btn.active { background: #1a237e; color: white; border-color: #1a237e; }
+        /* Date filter styles */
+        .date-filter-box { background: white; padding: 16px; border-radius: 12px; margin-bottom: 16px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); }
+        .date-filter-title { font-size: 14px; font-weight: bold; color: #333; margin-bottom: 12px; text-align: right; }
+        .date-inputs { display: flex; gap: 12px; margin-bottom: 12px; }
+        .date-field { flex: 1; }
+        .date-field label { display: block; font-size: 12px; color: #666; margin-bottom: 4px; }
+        .date-field input { width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 8px; font-size: 14px; }
+        .clear-date-btn { padding: 8px 16px; font-size: 12px; color: #666; border: 1px solid #ddd; border-radius: 6px; background: white; cursor: pointer; }
+        .filter-info { background: #e8eaf6; padding: 8px 12px; border-radius: 6px; margin-top: 8px; font-size: 12px; color: #1a237e; text-align: center; }
+        .summary-card { background: white; padding: 20px; border-radius: 12px; margin-bottom: 16px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); }
+        .summary-title { text-align: center; font-size: 16px; color: #1a237e; margin-bottom: 16px; }
+        .summary-row { display: flex; justify-content: space-around; margin-bottom: 16px; }
+        .summary-item { text-align: center; }
+        .summary-label { font-size: 12px; color: #666; margin-bottom: 4px; }
+        .summary-value { font-size: 18px; font-weight: bold; }
+        .count-display { font-size: 13px; color: #666; margin-bottom: 12px; text-align: right; padding: 0 4px; }
+        .empty-state { text-align: center; padding: 60px 20px; }
+        .empty-state h3 { color: #666; font-size: 18px; margin-bottom: 8px; }
+        .empty-state p { color: #999; font-size: 14px; }
+        .limit-badge { display: inline-block; padding: 2px 10px; border-radius: 12px; font-size: 12px; font-weight: bold; color: white; }
+        .limit-badge.success { background: #4caf50; }
+        .limit-badge.warning { background: #ff9800; }
+        .limit-badge.danger { background: #d32f2f; }
+        .limit-badge.open { background: #4caf50; }
+        .modal-overlay { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); z-index: 200; align-items: center; justify-content: center; }
+        .modal-overlay.active { display: flex; }
+        .modal { background: white; padding: 24px; border-radius: 16px; max-width: 300px; width: 90%; text-align: center; }
+        .modal h3 { color: #d32f2f; margin-bottom: 12px; }
+        .modal p { color: #666; margin-bottom: 20px; }
+        .modal-btn { padding: 12px 32px; background: #1a237e; color: white; border: none; border-radius: 8px; cursor: pointer; }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <div class="header">
+            <button class="back-btn" id="backBtn" style="display:none;">←</button>
+            <h1>إدارة المحافظ البنكية</h1>
+        </div>
+
+        <div class="screen active" id="homeScreen">
+            <div id="walletsList"></div>
+            <div class="empty-state" id="emptyState" style="display:none;">
+                <h3>لا توجد محافظ</h3>
+                <p>اضغط على الزر + لإضافة محفظة جديدة</p>
+            </div>
+        </div>
+
+        <div class="screen" id="addWalletScreen">
+            <div class="form-group">
+                <label class="form-label">اسم المحفظة</label>
+                <input type="text" class="form-input" id="walletName" placeholder="مثال: محفظة البنك الأهلي">
+            </div>
+            <div class="form-group">
+                <label class="form-label">رقم المحفظة</label>
+                <input type="text" class="form-input" id="walletNumber" placeholder="مثال: 0123xxxxxxx">
+            </div>
+            <div class="info-box">
+                <strong>الحدود الافتراضية:</strong><br>
+                • الدخول اليومي: مفتوح<br>
+                • الدخول الشهري: 200,000 ج.م<br>
+                • الخروج اليومي: 60,000 ج.م<br>
+                • الخروج الشهري: 200,000 ج.م
+            </div>
+            <button class="btn btn-primary" onclick="addWallet()" style="width:100%;">إضافة المحفظة</button>
+        </div>
+
+        <div class="screen" id="editWalletScreen">
+            <div class="form-group">
+                <label class="form-label">اسم المحفظة</label>
+                <input type="text" class="form-input" id="editWalletName">
+            </div>
+            <div class="form-group">
+                <label class="form-label">رقم المحفظة</label>
+                <input type="text" class="form-input" id="editWalletNumber">
+            </div>
+            <button class="btn btn-primary" onclick="updateWallet()" style="width:100%;">حفظ التغييرات</button>
+            <button class="btn btn-danger" onclick="deleteWalletFromEdit()" style="width:100%;margin-top:12px;">حذف المحفظة</button>
+        </div>
+
+        <div class="screen" id="walletDetailsScreen">
+            <div class="balance-surface">
+                <h2>الرصيد الحالي</h2>
+                <div class="amount" id="detailBalance">0 ج.م</div>
+                <div class="wallet-name" id="detailWalletName">-</div>
+            </div>
+
+            <div class="wallet-card">
+                <div class="limit-section">
+                    <div class="limit-row">
+                        <span class="limit-label">الحد اليومي للدخول</span>
+                        <span class="limit-badge open">مفتوح</span>
+                    </div>
+                </div>
+
+                <div class="limit-section">
+                    <div class="limit-row">
+                        <span class="limit-label">الحد اليومي للخروج المتبقي</span>
+                        <span class="limit-value" id="dailyExitRemaining">60,000 ج.م</span>
+                    </div>
+                    <div class="progress-bar">
+                        <div class="progress-fill warning" id="dailyExitProgress" style="width: 0%;"></div>
+                    </div>
+                </div>
+
+                <div class="limit-section">
+                    <div class="limit-row">
+                        <span class="limit-label">الحد الشهري للدخول المتبقي</span>
+                        <span class="limit-value" id="monthlyEntryRemaining">200,000 ج.م</span>
+                    </div>
+                    <div class="progress-bar">
+                        <div class="progress-fill success" id="monthlyEntryProgress" style="width: 0%;"></div>
+                    </div>
+                </div>
+
+                <div class="limit-section">
+                    <div class="limit-row">
+                        <span class="limit-label">الحد الشهري للخروج المتبقي</span>
+                        <span class="limit-value" id="monthlyExitRemaining">200,000 ج.م</span>
+                    </div>
+                    <div class="progress-bar">
+                        <div class="progress-fill warning" id="monthlyExitProgress" style="width: 0%;"></div>
+                    </div>
+                </div>
+
+                <div class="quick-actions">
+                    <button class="btn btn-primary" onclick="showAddTransaction('entry')">عملية دخول</button>
+                    <button class="btn btn-warning" onclick="showAddTransaction('exit')">عملية خروج</button>
+                </div>
+                <button class="btn btn-outline" onclick="showEditWallet()" style="width:100%;margin-top:8px;">تعديل المحفظة</button>
+                <button class="btn btn-outline" onclick="showTransactionHistory()" style="width:100%;margin-top:8px;">سجل العمليات</button>
+            </div>
+        </div>
+
+        <div class="screen" id="addTransactionScreen">
+            <div class="info-box">
+                <div style="text-align:center;margin-bottom:12px;">
+                    <strong id="transWalletName">-</strong><br>
+                    <span style="color:#666;">الرصيد: </span>
+                    <span id="transWalletBalance" style="color:#4caf50;font-weight:bold;">0 ج.م</span>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label">نوع العملية</label>
+                <div class="radio-group">
+                    <div class="radio-item active" id="entryRadio" onclick="setTransactionType('entry')">
+                        <input type="radio" name="transType" value="entry" checked>
+                        <span>دخول (إيداع)</span>
+                    </div>
+                    <div class="radio-item" id="exitRadio" onclick="setTransactionType('exit')">
+                        <input type="radio" name="transType" value="exit">
+                        <span>خروج (سحب)</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="info-box" id="limitsInfo"></div>
+
+            <div class="form-group">
+                <label class="form-label">المبلغ (جنيه مصري)</label>
+                <input type="number" class="form-input" id="transactionAmount" placeholder="أدخل المبلغ">
+            </div>
+
+            <div class="form-group">
+                <label class="form-label">السبب / الوصف</label>
+                <textarea class="form-input" id="transactionReason" placeholder="مثال: تحويل من عميل، دفع فاتورة، إلخ"></textarea>
+            </div>
+
+            <button class="btn" id="submitTransactionBtn" onclick="submitTransaction()" style="width:100%;">إضافة عملية</button>
+        </div>
+
+        <div class="screen" id="editTransactionScreen">
+            <div class="info-box">
+                <div style="text-align:center;">
+                    <strong id="editTransTitle">تعديل عملية</strong><br>
+                    <span id="editTransOriginalAmount" style="color:#666;"></span>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label">المبلغ الجديد (جنيه مصري)</label>
+                <input type="number" class="form-input" id="editTransactionAmount">
+            </div>
+
+            <div class="form-group">
+                <label class="form-label">السبب / الوصف</label>
+                <textarea class="form-input" id="editTransactionReason"></textarea>
+            </div>
+
+            <button class="btn btn-primary" onclick="updateTransaction()" style="width:100%;">حفظ التغييرات</button>
+            <button class="btn btn-danger" onclick="deleteTransactionFromEdit()" style="width:100%;margin-top:12px;">حذف العملية</button>
+        </div>
+
+        <div class="screen" id="historyScreen">
+            <div class="summary-card">
+                <div class="summary-title">ملخص العمليات</div>
+                <div class="summary-row">
+                    <div class="summary-item">
+                        <div class="summary-label" style="color:#4caf50;">إجمالي الدخول</div>
+                        <div class="summary-value" style="color:#4caf50;" id="totalEntry">0 ج.م</div>
+                    </div>
+                    <div class="summary-item">
+                        <div class="summary-label" style="color:#ff9800;">إجمالي الخروج</div>
+                        <div class="summary-value" style="color:#ff9800;" id="totalExit">0 ج.م</div>
+                    </div>
+                </div>
+                <div style="border-top:1px solid #eee;padding-top:12px;margin-top:12px;display:flex;justify-content:space-between;">
+                    <span>صافي الحركة:</span>
+                    <span id="netAmount" style="font-weight:bold;">0 ج.م</span>
+                </div>
+            </div>
+
+            <!-- Date Range Filter -->
+            <div class="date-filter-box">
+                <div class="date-filter-title">تصفية حسب التاريخ</div>
+                <div class="date-inputs">
+                    <div class="date-field">
+                        <label>من:</label>
+                        <input type="date" id="startDateFilter" onchange="renderTransactions()">
+                    </div>
+                    <div class="date-field">
+                        <label>إلى:</label>
+                        <input type="date" id="endDateFilter" onchange="renderTransactions()">
+                    </div>
+                </div>
+                <button class="clear-date-btn" onclick="clearDateFilter()">مسح فلتر التاريخ</button>
+                <div id="dateFilterInfo" class="filter-info" style="display:none;"></div>
+            </div>
+
+            <div class="filter-buttons">
+                <button class="filter-btn active" onclick="setFilter('all')">الكل</button>
+                <button class="filter-btn" onclick="setFilter('entry')">الدخول</button>
+                <button class="filter-btn" onclick="setFilter('exit')">الخروج</button>
+            </div>
+
+            <div class="count-display" id="transactionsCount">عدد العمليات: 0</div>
+
+            <div id="transactionsList"></div>
+            <div class="empty-state" id="noTransactions" style="display:none;">
+                <h3>لا توجد عمليات</h3>
+            </div>
+        </div>
+
+        <button class="fab" id="fabBtn" onclick="showAddWallet()">+</button>
+
+        <div class="modal-overlay" id="alertModal">
+            <div class="modal">
+                <h3 id="modalTitle">تنبيه</h3>
+                <p id="modalMessage">-</p>
+                <button class="modal-btn" onclick="closeModal()">حسناً</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let wallets = [];
+        let transactions = [];
+        let currentWalletId = null;
+        let currentTransactionId = null;
+        let currentTransactionType = 'entry';
+        let currentFilter = 'all';
+
+        const LIMITS = {
+            DAILY_EXIT: 60000,
+            MONTHLY_ENTRY: 200000,
+            MONTHLY_EXIT: 200000
+        };
+
+        // LocalStorage functions
+        function saveWallets() {
+            localStorage.setItem('wallets', JSON.stringify(wallets));
+        }
+
+        function saveTransactions() {
+            localStorage.setItem('transactions', JSON.stringify(transactions));
+        }
+
+        function loadWallets() {
+            const data = localStorage.getItem('wallets');
+            wallets = data ? JSON.parse(data) : [];
+            checkAndResetLimits();
+            renderWallets();
+        }
+
+        function loadTransactions(walletId) {
+            const data = localStorage.getItem('transactions');
+            const allTransactions = data ? JSON.parse(data) : [];
+            if (walletId) {
+                transactions = allTransactions.filter(t => t.walletId === walletId);
+            } else {
+                transactions = allTransactions;
+            }
+        }
+
+        function getAllTransactions() {
+            const data = localStorage.getItem('transactions');
+            return data ? JSON.parse(data) : [];
+        }
+
+        function checkAndResetLimits() {
+            const now = new Date();
+            const today = now.toDateString();
+            const currentMonth = now.getMonth();
+            const currentYear = now.getFullYear();
+            
+            const lastResetDate = localStorage.getItem('lastResetDate');
+            const lastResetMonth = parseInt(localStorage.getItem('lastResetMonth') || '-1');
+            const lastResetYear = parseInt(localStorage.getItem('lastResetYear') || '-1');
+            
+            // Daily reset
+            if (lastResetDate !== today) {
+                wallets.forEach(w => {
+                    w.dailyExitUsed = 0;
+                });
+                localStorage.setItem('lastResetDate', today);
+                saveWallets();
+            }
+            
+            // Monthly reset
+            if (lastResetMonth !== currentMonth || lastResetYear !== currentYear) {
+                wallets.forEach(w => {
+                    w.monthlyEntryUsed = 0;
+                    w.monthlyExitUsed = 0;
+                });
+                localStorage.setItem('lastResetMonth', currentMonth.toString());
+                localStorage.setItem('lastResetYear', currentYear.toString());
+                saveWallets();
+            }
+        }
+
+        function init() {
+            loadWallets();
+            // Check for reset every minute
+            setInterval(() => {
+                checkAndResetLimits();
+                renderWallets();
+            }, 60000);
+            
+            // Register service worker
+            if ('serviceWorker' in navigator) {
+                navigator.serviceWorker.register('sw.js')
+                    .then(reg => console.log('Service Worker registered'))
+                    .catch(err => console.log('Service Worker registration failed:', err));
+            }
+        }
+
+        function formatAmount(amount) {
+            return amount.toLocaleString('ar-EG') + ' ج.م';
+        }
+
+        function formatDateOnly(dateStr) {
+            const date = new Date(dateStr);
+            return date.toLocaleDateString('ar-EG', { year: 'numeric', month: '2-digit', day: '2-digit' });
+        }
+
+        function showScreen(screenId) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            document.getElementById(screenId).classList.add('active');
+            const backBtn = document.getElementById('backBtn');
+            const fabBtn = document.getElementById('fabBtn');
+            if (screenId === 'homeScreen') {
+                backBtn.style.display = 'none';
+                fabBtn.style.display = 'flex';
+            } else {
+                backBtn.style.display = 'block';
+                fabBtn.style.display = 'none';
+            }
+        }
+
+        function showAddWallet() {
+            document.getElementById('walletName').value = '';
+            document.getElementById('walletNumber').value = '';
+            showScreen('addWalletScreen');
+        }
+
+        function addWallet() {
+            const name = document.getElementById('walletName').value.trim();
+            const number = document.getElementById('walletNumber').value.trim();
+            if (!name || !number) {
+                showAlert('خطأ', 'الرجاء إدخال اسم ورقم المحفظة');
+                return;
+            }
+            const id = Date.now().toString();
+            wallets.push({
+                id,
+                name,
+                number,
+                balance: 0,
+                dailyExitUsed: 0,
+                monthlyEntryUsed: 0,
+                monthlyExitUsed: 0
+            });
+            saveWallets();
+            loadWallets();
+            showScreen('homeScreen');
+        }
+
+        function showEditWallet() {
+            const wallet = wallets.find(w => w.id === currentWalletId);
+            if (!wallet) return;
+            document.getElementById('editWalletName').value = wallet.name;
+            document.getElementById('editWalletNumber').value = wallet.number;
+            showScreen('editWalletScreen');
+        }
+
+        function updateWallet() {
+            const name = document.getElementById('editWalletName').value.trim();
+            const number = document.getElementById('editWalletNumber').value.trim();
+            if (!name || !number) {
+                showAlert('خطأ', 'الرجاء إدخال اسم ورقم المحفظة');
+                return;
+            }
+            const wallet = wallets.find(w => w.id === currentWalletId);
+            if (wallet) {
+                wallet.name = name;
+                wallet.number = number;
+                saveWallets();
+            }
+            loadWallets();
+            showWalletDetails(currentWalletId);
+        }
+
+        function deleteWallet() {
+            if (confirm('هل أنت متأكد من حذف هذه المحفظة؟')) {
+                wallets = wallets.filter(w => w.id !== currentWalletId);
+                // Also delete related transactions
+                let allTransactions = getAllTransactions();
+                allTransactions = allTransactions.filter(t => t.walletId !== currentWalletId);
+                localStorage.setItem('transactions', JSON.stringify(allTransactions));
+                saveWallets();
+                loadWallets();
+                showScreen('homeScreen');
+            }
+        }
+
+        function deleteWalletFromEdit() {
+            deleteWallet();
+        }
+
+        function renderWallets() {
+            const container = document.getElementById('walletsList');
+            const emptyState = document.getElementById('emptyState');
+            if (wallets.length === 0) {
+                container.innerHTML = '';
+                emptyState.style.display = 'block';
+                return;
+            }
+            emptyState.style.display = 'none';
+            container.innerHTML = wallets.map(w => {
+                const dailyExitRemaining = Math.max(0, LIMITS.DAILY_EXIT - w.dailyExitUsed);
+                const monthlyEntryRemaining = Math.max(0, LIMITS.MONTHLY_ENTRY - w.monthlyEntryUsed);
+                const monthlyExitRemaining = Math.max(0, LIMITS.MONTHLY_EXIT - w.monthlyExitUsed);
+                const dailyExitProgress = (w.dailyExitUsed / LIMITS.DAILY_EXIT) * 100;
+                const monthlyEntryProgress = (w.monthlyEntryUsed / LIMITS.MONTHLY_ENTRY) * 100;
+                const monthlyExitProgress = (w.monthlyExitUsed / LIMITS.MONTHLY_EXIT) * 100;
+                return `
+                    <div class="wallet-card" onclick="showWalletDetails('${w.id}')">
+                        <div class="wallet-header">
+                            <div class="wallet-info">
+                                <h3>${w.name}</h3>
+                                <p>رقم: ${w.number}</p>
+                            </div>
+                            <div class="balance">
+                                <div class="balance-label">الرصيد</div>
+                                <div class="balance-amount">${formatAmount(w.balance)}</div>
+                            </div>
+                        </div>
+                        <div class="limit-section">
+                            <div class="limit-row">
+                                <span class="limit-label">الحد اليومي للخروج</span>
+                                <span class="limit-value">${formatAmount(dailyExitRemaining)}</span>
+                            </div>
+                            <div class="progress-bar">
+                                <div class="progress-fill ${dailyExitProgress > 80 ? 'danger' : 'warning'}" style="width: ${dailyExitProgress}%"></div>
+                            </div>
+                        </div>
+                        <div class="limit-section">
+                            <div class="limit-row">
+                                <span class="limit-label">الحد الشهري للدخول</span>
+                                <span class="limit-value">${formatAmount(monthlyEntryRemaining)}</span>
+                            </div>
+                            <div class="progress-bar">
+                                <div class="progress-fill ${monthlyEntryProgress > 80 ? 'danger' : 'success'}" style="width: ${monthlyEntryProgress}%"></div>
+                            </div>
+                        </div>
+                        <div class="limit-section">
+                            <div class="limit-row">
+                                <span class="limit-label">الحد الشهري للخروج</span>
+                                <span class="limit-value">${formatAmount(monthlyExitRemaining)}</span>
+                            </div>
+                            <div class="progress-bar">
+                                <div class="progress-fill ${monthlyExitProgress > 80 ? 'danger' : 'warning'}" style="width: ${monthlyExitProgress}%"></div>
+                            </div>
+                        </div>
+                        <div class="quick-actions">
+                            <button class="btn btn-primary" onclick="event.stopPropagation();showAddTransaction('entry', '${w.id}')">دخول</button>
+                            <button class="btn btn-warning" onclick="event.stopPropagation();showAddTransaction('exit', '${w.id}')">خروج</button>
+                            <button class="btn btn-outline" onclick="event.stopPropagation();showTransactionHistory('${w.id}')">السجل</button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function showWalletDetails(walletId) {
+            currentWalletId = walletId;
+            const wallet = wallets.find(w => w.id === walletId);
+            if (!wallet) return;
+            document.getElementById('detailBalance').textContent = formatAmount(wallet.balance);
+            document.getElementById('detailWalletName').textContent = wallet.name;
+            const dailyExitRemaining = Math.max(0, LIMITS.DAILY_EXIT - wallet.dailyExitUsed);
+            const monthlyEntryRemaining = Math.max(0, LIMITS.MONTHLY_ENTRY - wallet.monthlyEntryUsed);
+            const monthlyExitRemaining = Math.max(0, LIMITS.MONTHLY_EXIT - wallet.monthlyExitUsed);
+            document.getElementById('dailyExitRemaining').textContent = formatAmount(dailyExitRemaining);
+            document.getElementById('monthlyEntryRemaining').textContent = formatAmount(monthlyEntryRemaining);
+            document.getElementById('monthlyExitRemaining').textContent = formatAmount(monthlyExitRemaining);
+            document.getElementById('dailyExitProgress').style.width = (wallet.dailyExitUsed / LIMITS.DAILY_EXIT * 100) + '%';
+            document.getElementById('monthlyEntryProgress').style.width = (wallet.monthlyEntryUsed / LIMITS.MONTHLY_ENTRY * 100) + '%';
+            document.getElementById('monthlyExitProgress').style.width = (wallet.monthlyExitUsed / LIMITS.MONTHLY_EXIT * 100) + '%';
+            showScreen('walletDetailsScreen');
+        }
+
+        function showAddTransaction(type, walletId) {
+            if (walletId) currentWalletId = walletId;
+            const wallet = wallets.find(w => w.id === currentWalletId);
+            if (!wallet) return;
+            currentTransactionType = type;
+            document.getElementById('transWalletName').textContent = wallet.name;
+            document.getElementById('transWalletBalance').textContent = formatAmount(wallet.balance);
+            document.getElementById('transactionAmount').value = '';
+            document.getElementById('transactionReason').value = '';
+            document.getElementById('entryRadio').classList.toggle('active', type === 'entry');
+            document.getElementById('exitRadio').classList.toggle('active', type === 'exit');
+            document.querySelector('input[name="transType"][value="entry"]').checked = type === 'entry';
+            document.querySelector('input[name="transType"][value="exit"]').checked = type === 'exit';
+            const btn = document.getElementById('submitTransactionBtn');
+            btn.style.background = type === 'entry' ? '#4caf50' : '#ff9800';
+            btn.textContent = type === 'entry' ? 'إضافة دخول' : 'إضافة خروج';
+            const dailyExitRemaining = Math.max(0, LIMITS.DAILY_EXIT - wallet.dailyExitUsed);
+            const monthlyEntryRemaining = Math.max(0, LIMITS.MONTHLY_ENTRY - wallet.monthlyEntryUsed);
+            const monthlyExitRemaining = Math.max(0, LIMITS.MONTHLY_EXIT - wallet.monthlyExitUsed);
+            if (type === 'entry') {
+                document.getElementById('limitsInfo').innerHTML = `<strong>الحدود المتاحة:</strong><br>✓ الدخول اليومي: مفتوح<br>⚠ الحد الشهري المتبقي: ${formatAmount(monthlyEntryRemaining)}`;
+            } else {
+                document.getElementById('limitsInfo').innerHTML = `<strong>الحدود المتاحة:</strong><br>⚠ الحد اليومي المتبقي: ${formatAmount(dailyExitRemaining)}<br>⚠ الحد الشهري المتبقي: ${formatAmount(monthlyExitRemaining)}`;
+            }
+            showScreen('addTransactionScreen');
+        }
+
+        function setTransactionType(type) {
+            currentTransactionType = type;
+            document.getElementById('entryRadio').classList.toggle('active', type === 'entry');
+            document.getElementById('exitRadio').classList.toggle('active', type === 'exit');
+            const btn = document.getElementById('submitTransactionBtn');
+            btn.style.background = type === 'entry' ? '#4caf50' : '#ff9800';
+            btn.textContent = type === 'entry' ? 'إضافة دخول' : 'إضافة خروج';
+            const wallet = wallets.find(w => w.id === currentWalletId);
+            if (wallet) {
+                const dailyExitRemaining = Math.max(0, LIMITS.DAILY_EXIT - wallet.dailyExitUsed);
+                const monthlyEntryRemaining = Math.max(0, LIMITS.MONTHLY_ENTRY - wallet.monthlyEntryUsed);
+                const monthlyExitRemaining = Math.max(0, LIMITS.MONTHLY_EXIT - wallet.monthlyExitUsed);
+                if (type === 'entry') {
+                    document.getElementById('limitsInfo').innerHTML = `<strong>الحدود المتاحة:</strong><br>✓ الدخول اليومي: مفتوح<br>⚠ الحد الشهري المتبقي: ${formatAmount(monthlyEntryRemaining)}`;
+                } else {
+                    document.getElementById('limitsInfo').innerHTML = `<strong>الحدود المتاحة:</strong><br>⚠ الحد اليومي المتبقي: ${formatAmount(dailyExitRemaining)}<br>⚠ الحد الشهري المتبقي: ${formatAmount(monthlyExitRemaining)}`;
+                }
+            }
+        }
+
+        function submitTransaction() {
+            const amount = parseFloat(document.getElementById('transactionAmount').value);
+            const reason = document.getElementById('transactionReason').value.trim();
+            if (!amount || amount <= 0) {
+                showAlert('خطأ', 'الرجاء إدخال مبلغ صحيح');
+                return;
+            }
+            if (!reason) {
+                showAlert('خطأ', 'الرجاء إدخال السبب');
+                return;
+            }
+            const wallet = wallets.find(w => w.id === currentWalletId);
+            if (!wallet) return;
+
+            // Check limits
+            if (currentTransactionType === 'exit') {
+                const dailyExitRemaining = Math.max(0, LIMITS.DAILY_EXIT - wallet.dailyExitUsed);
+                const monthlyExitRemaining = Math.max(0, LIMITS.MONTHLY_EXIT - wallet.monthlyExitUsed);
+                if (amount > dailyExitRemaining) {
+                    showAlert('تنبيه', 'المبلغ يتجاوز الحد اليومي للخروج المتبقي: ' + formatAmount(dailyExitRemaining));
+                    return;
+                }
+                if (amount > monthlyExitRemaining) {
+                    showAlert('تنبيه', 'المبلغ يتجاوز الحد الشهري للخروج المتبقي: ' + formatAmount(monthlyExitRemaining));
+                    return;
+                }
+            } else {
+                const monthlyEntryRemaining = Math.max(0, LIMITS.MONTHLY_ENTRY - wallet.monthlyEntryUsed);
+                if (amount > monthlyEntryRemaining) {
+                    showAlert('تنبيه', 'المبلغ يتجاوز الحد الشهري للدخول المتبقي: ' + formatAmount(monthlyEntryRemaining));
+                    return;
+                }
+            }
+
+            const id = Date.now().toString();
+            const transaction = {
+                id,
+                walletId: currentWalletId,
+                type: currentTransactionType,
+                amount,
+                reason,
+                walletNumber: wallet.number,
+                walletName: wallet.name,
+                date: new Date().toISOString()
+            };
+
+            // Add transaction
+            let allTransactions = getAllTransactions();
+            allTransactions.push(transaction);
+            localStorage.setItem('transactions', JSON.stringify(allTransactions));
+
+            // Update wallet
+            if (currentTransactionType === 'entry') {
+                wallet.balance += amount;
+                wallet.monthlyEntryUsed += amount;
+            } else {
+                wallet.balance -= amount;
+                wallet.dailyExitUsed += amount;
+                wallet.monthlyExitUsed += amount;
+            }
+            saveWallets();
+            loadWallets();
+            showScreen('homeScreen');
+        }
+
+        function showEditTransaction(transactionId) {
+            const transaction = transactions.find(t => t.id === transactionId);
+            if (!transaction) return;
+            currentTransactionId = transactionId;
+            document.getElementById('editTransTitle').textContent = transaction.type === 'entry' ? 'تعديل عملية دخول' : 'تعديل عملية خروج';
+            document.getElementById('editTransOriginalAmount').textContent = 'المبلغ الحالي: ' + formatAmount(transaction.amount);
+            document.getElementById('editTransactionAmount').value = transaction.amount;
+            document.getElementById('editTransactionReason').value = transaction.reason;
+            showScreen('editTransactionScreen');
+        }
+
+        function updateTransaction() {
+            const amount = parseFloat(document.getElementById('editTransactionAmount').value);
+            const reason = document.getElementById('editTransactionReason').value.trim();
+            if (!amount || amount <= 0) {
+                showAlert('خطأ', 'الرجاء إدخال مبلغ صحيح');
+                return;
+            }
+            if (!reason) {
+                showAlert('خطأ', 'الرجاء إدخال السبب');
+                return;
+            }
+            
+            let allTransactions = getAllTransactions();
+            const transaction = allTransactions.find(t => t.id === currentTransactionId);
+            if (!transaction) return;
+            
+            const wallet = wallets.find(w => w.id === transaction.walletId);
+            if (!wallet) return;
+            
+            const oldAmount = transaction.amount;
+            
+            // Reverse old transaction
+            if (transaction.type === 'entry') {
+                wallet.balance -= oldAmount;
+                wallet.monthlyEntryUsed -= oldAmount;
+            } else {
+                wallet.balance += oldAmount;
+                wallet.dailyExitUsed -= oldAmount;
+                wallet.monthlyExitUsed -= oldAmount;
+            }
+            
+            // Apply new transaction
+            if (transaction.type === 'entry') {
+                wallet.balance += amount;
+                wallet.monthlyEntryUsed += amount;
+            } else {
+                wallet.balance -= amount;
+                wallet.dailyExitUsed += amount;
+                wallet.monthlyExitUsed += amount;
+            }
+            
+            // Update transaction
+            transaction.amount = amount;
+            transaction.reason = reason;
+            
+            localStorage.setItem('transactions', JSON.stringify(allTransactions));
+            saveWallets();
+            loadWallets();
+            showTransactionHistory(transaction.walletId);
+        }
+
+        function deleteTransaction(transactionId) {
+            if (!confirm('هل أنت متأكد من حذف هذه العملية؟')) return;
+            
+            let allTransactions = getAllTransactions();
+            const transaction = allTransactions.find(t => t.id === transactionId);
+            if (!transaction) return;
+            
+            const wallet = wallets.find(w => w.id === transaction.walletId);
+            if (wallet) {
+                // Reverse transaction
+                if (transaction.type === 'entry') {
+                    wallet.balance -= transaction.amount;
+                    wallet.monthlyEntryUsed -= transaction.amount;
+                } else {
+                    wallet.balance += transaction.amount;
+                    wallet.dailyExitUsed -= transaction.amount;
+                    wallet.monthlyExitUsed -= transaction.amount;
+                }
+            }
+            
+            allTransactions = allTransactions.filter(t => t.id !== transactionId);
+            localStorage.setItem('transactions', JSON.stringify(allTransactions));
+            saveWallets();
+            loadWallets();
+            renderTransactions();
+        }
+
+        function deleteTransactionFromEdit() {
+            deleteTransaction(currentTransactionId);
+            showScreen('homeScreen');
+        }
+
+        function clearDateFilter() {
+            document.getElementById('startDateFilter').value = '';
+            document.getElementById('endDateFilter').value = '';
+            renderTransactions();
+        }
+
+        async function showTransactionHistory(walletId) {
+            if (walletId) currentWalletId = walletId;
+            currentFilter = 'all';
+            document.querySelectorAll('.filter-btn').forEach((btn, idx) => {
+                btn.classList.toggle('active', idx === 0);
+            });
+            await loadTransactions(currentWalletId);
+            renderTransactions();
+            showScreen('historyScreen');
+        }
+
+        function setFilter(filter) {
+            currentFilter = filter;
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                btn.classList.remove('active');
+                if (btn.textContent === (filter === 'all' ? 'الكل' : filter === 'entry' ? 'الدخول' : 'الخروج')) {
+                    btn.classList.add('active');
+                }
+            });
+            renderTransactions();
+        }
+
+        function renderTransactions() {
+            const wallet = wallets.find(w => w.id === currentWalletId);
+            let walletTransactions = transactions.filter(t => t.walletId === currentWalletId);
+            
+            // Apply type filter
+            if (currentFilter !== 'all') {
+                walletTransactions = walletTransactions.filter(t => t.type === currentFilter);
+            }
+            
+            // Apply date range filter
+            const startDate = document.getElementById('startDateFilter').value;
+            const endDate = document.getElementById('endDateFilter').value;
+            
+            if (startDate) {
+                const start = new Date(startDate);
+                start.setHours(0, 0, 0, 0);
+                walletTransactions = walletTransactions.filter(t => new Date(t.date) >= start);
+            }
+            
+            if (endDate) {
+                const end = new Date(endDate);
+                end.setHours(23, 59, 59, 999);
+                walletTransactions = walletTransactions.filter(t => new Date(t.date) <= end);
+            }
+            
+            // Show/hide filter info
+            const filterInfo = document.getElementById('dateFilterInfo');
+            if (startDate || endDate) {
+                filterInfo.style.display = 'block';
+                filterInfo.textContent = `الفترة: ${startDate ? formatDateOnly(startDate) : 'الكل'} - ${endDate ? formatDateOnly(endDate) : 'الكل'}`;
+            } else {
+                filterInfo.style.display = 'none';
+            }
+
+            const totalEntry = walletTransactions.filter(t => t.type === 'entry').reduce((sum, t) => sum + t.amount, 0);
+            const totalExit = walletTransactions.filter(t => t.type === 'exit').reduce((sum, t) => sum + t.amount, 0);
+
+            document.getElementById('totalEntry').textContent = formatAmount(totalEntry);
+            document.getElementById('totalExit').textContent = formatAmount(totalExit);
+            const net = totalEntry - totalExit;
+            document.getElementById('netAmount').textContent = formatAmount(Math.abs(net));
+            document.getElementById('netAmount').style.color = net >= 0 ? '#4caf50' : '#ff9800';
+            
+            document.getElementById('transactionsCount').textContent = `عدد العمليات: ${walletTransactions.length}`;
+
+            const container = document.getElementById('transactionsList');
+            const noTrans = document.getElementById('noTransactions');
+
+            if (walletTransactions.length === 0) {
+                container.innerHTML = '';
+                noTrans.style.display = 'block';
+                return;
+            }
+
+            noTrans.style.display = 'none';
+            container.innerHTML = walletTransactions.map(t => {
+                const date = new Date(t.date).toLocaleDateString('ar-EG', {
+                    year: 'numeric',
+                    month: 'short',
+                    day: 'numeric',
+                    hour: '2-digit',
+                    minute: '2-digit'
+                });
+                return `
+                    <div class="transaction-card">
+                        <div class="transaction-header">
+                            <div>
+                                <span class="transaction-type ${t.type}">${t.type === 'entry' ? 'دخول' : 'خروج'}</span>
+                                <div class="transaction-date">${date}</div>
+                            </div>
+                            <div class="transaction-amount ${t.type === 'entry' ? 'positive' : 'negative'}">
+                                ${t.type === 'entry' ? '+' : '-'}${formatAmount(t.amount)}
+                            </div>
+                        </div>
+                        <div class="transaction-details" style="background:#f5f5f5;padding:12px;border-radius:8px;margin-top:12px;">
+                            <div class="detail-row">
+                                <span class="detail-label">السبب:</span>
+                                <span class="detail-value">${t.reason}</span>
+                            </div>
+                        </div>
+                        <div class="transaction-actions">
+                            <button class="edit-btn" onclick="showEditTransaction('${t.id}')">✏️ تعديل</button>
+                            <button class="delete-btn" onclick="deleteTransaction('${t.id}')">🗑️ حذف</button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function showAlert(title, message) {
+            document.getElementById('modalTitle').textContent = title;
+            document.getElementById('modalMessage').textContent = message;
+            document.getElementById('alertModal').classList.add('active');
+        }
+
+        function closeModal() {
+            document.getElementById('alertModal').classList.remove('active');
+        }
+
+        document.getElementById('backBtn').onclick = function() {
+            showScreen('homeScreen');
+        };
+
+        init();
+    </script>
+</body>
+</html>
